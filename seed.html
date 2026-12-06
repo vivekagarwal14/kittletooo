@@ -1,0 +1,345 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>The seed: a moving sketch</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<style>
+  html, body { margin: 0; height: 100%; background: #050a12; color: #dcefff; font: 14px -apple-system, "Helvetica Neue", sans-serif; overflow: hidden; }
+  #stage { position: fixed; inset: 0; }
+  canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
+  #title { position: absolute; left: 0; right: 0; top: 26px; text-align: center; font: 600 13px "SF Mono", Menlo, monospace; letter-spacing: 0.22em; color: #9fd8ff; text-transform: uppercase; }
+  #said { position: absolute; left: 0; right: 0; bottom: 92px; text-align: center; font-size: 17px; color: #e9f5ff; transition: opacity 0.4s; }
+  #note { position: absolute; left: 0; right: 0; bottom: 66px; text-align: center; font-size: 12.5px; color: #7d9bb3; }
+  #bar { position: absolute; left: 50%; bottom: 22px; transform: translateX(-50%); display: flex; align-items: center; gap: 14px; }
+  #bar button { all: unset; cursor: pointer; padding: 5px 14px; border: 1px solid rgba(94, 200, 255, 0.55); color: #5ec8ff; font: 11px "SF Mono", Menlo, monospace; letter-spacing: 0.12em; text-transform: uppercase; white-space: nowrap; }
+  #bar button:hover { background: rgba(94, 200, 255, 0.14); color: #ffffff; border-color: #ffffff; }
+  #retry { all: unset; cursor: pointer; position: absolute; left: 50%; bottom: 24px; transform: translateX(-50%); padding: 7px 18px; border: 1px solid rgba(240, 189, 85, 0.7); color: #f0bd55; font: 11px "SF Mono", Menlo, monospace; letter-spacing: 0.12em; text-transform: uppercase; }
+  #bar input { width: 300px; accent-color: #5ec8ff; }
+  #bar span { white-space: nowrap; font: 11px "SF Mono", Menlo, monospace; letter-spacing: 0.1em; color: #7d9bb3; text-transform: uppercase; }
+</style>
+</head>
+<body>
+<div id="stage">
+  <canvas id="c"></canvas>
+  <div id="title">A seed for the Rinberg lab</div>
+  <div id="said"></div>
+  <div id="note"></div>
+  <div id="bar">
+    <button id="again">Play again</button>
+    <button id="pause">Pause</button>
+    <input id="scrub" type="range" min="0" max="1000" value="0" title="Drag to look at any moment">
+    <span id="where">Stage 1 of 8</span>
+  </div>
+  <button id="retry" style="display:none">Try again</button>
+</div>
+<script>
+window.JARVIS_BRAIN_POINTS = [[-0.115,-0.327,0.423],[-0.117,-0.31,0.384],[-0.093,-0.344,0.536],[-0.091,-0.35,0.583],[-0.079,-0.356,0.614],[-0.077,-0.379,0.684],[-0.046,-0.373,0.7],[-0.07,-0.349,0.664],[-0.062,-0.343,0.68],[-0.092,-0.379,0.729],[-0.04,-0.369,0.739],[-0.101,-0.358,0.759],[-0.047,-0.344,0.715],[-0.082,-0.336,0.747],[-0.083,-0.38,0.782],[-0.092,-0.365,0.799],[-0.092,-0.355,0.799],[-0.066,-0.357,0.824],[-0.06,-0.344,0.802],[-0.079,-0.339,0.784],[0.109,-0.315,0.422],[0.105,-0.321,0.441],[0.104,-0.324,0.542],[0.08,-0.329,0.574],[0.067,-0.342,0.617],[0.063,-0.373,0.668],[0.048,-0.364,0.679],[0.09,-0.364,0.675],[0.058,-0.353,0.665],[0.09,-0.351,0.681],[0.064,-0.385,0.728],[0.071,-0.385,0.761],[0.038,-0.363,0.75],[0.06,-0.335,0.738],[0.095,-0.344,0.732],[0.086,-0.377,0.789],[0.093,-0.371,0.787],[0.052,-0.358,0.81],[0.066,-0.349,0.816],[0.096,-0.35,0.779],[-0.072,-0.381,0.698],[-0.091,-0.368,0.701],[-0.051,-0.35,0.705],[-0.063,-0.381,0.72],[-0.089,-0.375,0.719],[-0.093,-0.372,0.714],[-0.095,-0.357,0.722],[-0.076,-0.345,0.725],[-0.079,-0.383,0.739],[-0.085,-0.378,0.737],[-0.046,-0.368,0.728],[-0.051,-0.356,0.739],[-0.046,-0.354,0.739],[-0.078,-0.338,0.732],[-0.088,-0.379,0.749],[-0.063,-0.378,0.752],[-0.094,-0.362,0.754],[-0.039,-0.358,0.745],[-0.095,-0.353,0.75],[-0.046,-0.351,0.751],[-0.049,-0.344,0.746],[-0.054,-0.34,0.748],[-0.074,-0.379,0.765],[-0.045,-0.365,0.763],[-0.099,-0.356,0.756],[-0.047,-0.352,0.756],[-0.08,-0.376,0.78],[-0.061,-0.376,0.783],[-0.05,-0.375,0.781],[-0.053,-0.368,0.774],[-0.088,-0.367,0.782],[-0.049,-0.366,0.771],[-0.048,-0.354,0.772],[-0.078,-0.338,0.775],[-0.064,-0.375,0.786],[-0.055,-0.373,0.792],[-0.069,-0.37,0.798],[-0.064,-0.366,0.799],[-0.052,-0.355,0.787],[-0.053,-0.352,0.79],[-0.056,-0.348,0.79],[-0.072,-0.369,0.802],[-0.067,-0.366,0.81],[-0.065,-0.364,0.81],[-0.068,-0.359,0.814],[-0.065,-0.361,0.807],[-0.064,-0.352,0.805],[0.091,-0.37,0.707],[0.049,-0.351,0.707],[0.063,-0.381,0.72],[0.067,-0.375,0.724],[0.082,-0.375,0.713],[0.042,-0.358,0.721],[0.093,-0.355,0.719],[0.079,-0.34,0.722],[0.073,-0.377,0.735],[0.094,-0.373,0.736],[0.042,-0.36,0.736],[0.044,-0.354,0.735],[0.078,-0.343,0.729],[0.063,-0.378,0.752],[0.086,-0.377,0.747],[0.098,-0.364,0.748],[0.097,-0.358,0.752],[0.048,-0.354,0.744],[0.098,-0.354,0.744],[0.084,-0.345,0.747],[0.084,-0.341,0.747],[0.077,-0.375,0.768],[0.045,-0.365,0.763],[0.096,-0.359,0.759],[0.053,-0.35,0.766],[0.068,-0.381,0.775],[0.066,-0.378,0.778],[0.08,-0.376,0.78],[0.057,-0.37,0.78],[0.049,-0.366,0.771],[0.09,-0.361,0.782],[0.093,-0.359,0.78],[0.078,-0.344,0.776],[0.061,-0.377,0.788],[0.062,-0.37,0.796],[0.079,-0.373,0.789],[0.089,-0.365,0.788],[0.093,-0.355,0.785],[0.085,-0.349,0.795],[0.051,-0.348,0.786],[0.068,-0.369,0.809],[0.063,-0.365,0.8],[0.074,-0.366,0.807],[0.068,-0.357,0.812],[0.085,-0.359,0.803],[0.077,-0.353,0.811],[-0.436,-0.467,0.141],[-0.356,-0.409,0.157],[-0.437,-0.466,0.18],[-0.377,-0.434,0.188],[-0.435,-0.467,0.237],[-0.383,-0.427,0.231],[-0.309,-0.331,0.226],[-0.362,-0.397,0.298],[-0.515,-0.455,0.341],[-0.396,-0.419,0.336],[-0.526,-0.442,0.368],[-0.373,-0.377,0.363],[-0.548,-0.405,0.415],[-0.421,-0.377,0.437],[-0.381,-0.339,0.431],[-0.438,-0.348,0.477],[-0.411,-0.332,0.474],[0.449,-0.48,0.154],[0.33,-0.39,0.126],[0.521,-0.473,0.211],[0.346,-0.406,0.172],[0.505,-0.479,0.245],[0.329,-0.383,0.23],[0.441,-0.446,0.291],[0.348,-0.4,0.273],[0.455,-0.449,0.347],[0.335,-0.34,0.342],[0.387,-0.382,0.4],[0.507,-0.417,0.434],[0.43,-0.383,0.452],[0.463,-0.379,0.476],[0.509,-0.369,0.49],[-0.396,0.071,-0.883],[-0.314,0.204,-0.864],[-0.302,-0.058,-0.854],[-0.42,0.153,-0.845],[-0.421,-0.103,-0.796],[-0.465,0.106,-0.804],[-0.337,0.272,-0.802],[-0.447,-0.083,-0.749],[-0.204,0.093,-0.767],[-0.394,0.361,-0.771],[-0.435,-0.158,-0.72],[-0.187,0.16,-0.744],[-0.257,-0.191,-0.677],[-0.563,0.066,-0.686],[-0.535,0.19,-0.674],[-0.44,0.348,-0.677],[-0.425,-0.261,-0.639],[-0.163,-0.087,-0.657],[-0.561,0.126,-0.638],[-0.46,0.379,-0.651],[-0.397,0.428,-0.654],[-0.35,-0.261,-0.611],[-0.176,-0.145,-0.621],[-0.464,0.383,-0.608],[0.312,-0.04,-0.867],[0.351,0.048,-0.88],[0.287,-0.044,-0.829],[0.345,-0.045,-0.847],[0.352,0.187,-0.857],[0.371,0.228,-0.853],[0.224,0.097,-0.791],[0.473,0.143,-0.801],[0.39,-0.2,-0.774],[0.416,-0.126,-0.766],[0.492,0.061,-0.777],[0.26,0.276,-0.767],[0.367,0.368,-0.758],[0.352,-0.2,-0.739],[0.171,0.152,-0.73],[0.231,-0.188,-0.691],[0.191,-0.067,-0.684],[0.19,0.25,-0.679],[0.333,0.393,-0.677],[0.168,-0.112,-0.662],[0.119,0.097,-0.656],[0.419,0.369,-0.668],[0.284,-0.261,-0.621],[0.587,-0.01,-0.629],[0.212,0.355,-0.634],[-0.618,-0.208,-0.271],[-0.646,-0.09,-0.299],[-0.647,-0.121,-0.246],[-0.614,-0.21,-0.194],[-0.67,-0.089,-0.191],[-0.629,-0.196,-0.137],[-0.659,-0.14,-0.154],[-0.666,-0.217,-0.108],[-0.63,-0.161,-0.092],[-0.669,-0.217,-0.066],[-0.638,-0.179,-0.054],[-0.632,-0.151,-0.049],[-0.667,-0.115,-0.066],[-0.681,-0.219,-0.034],[-0.66,-0.175,-0.004],[-0.621,-0.127,-0.024],[-0.69,-0.238,0.019],[-0.667,-0.163,0.011],[0.644,-0.175,-0.266],[0.637,-0.218,-0.228],[0.67,-0.103,-0.213],[0.614,-0.21,-0.194],[0.66,-0.128,-0.201],[0.636,-0.202,-0.151],[0.663,-0.118,-0.141],[0.664,-0.232,-0.119],[0.608,-0.159,-0.117],[0.66,-0.076,-0.113],[0.636,-0.162,-0.074],[0.604,-0.131,-0.05],[0.687,-0.218,-0.004],[0.658,-0.166,-0.017],[0.677,-0.137,-0.002],[0.67,-0.18,0.034],[-0.062,0.33,-0.184],[-0.513,0.52,-0.19],[-0.372,0.596,-0.193],[-0.609,0.44,-0.153],[-0.166,0.543,-0.159],[-0.288,0.598,-0.146],[-0.039,0.282,-0.111],[-0.128,0.471,-0.11],[-0.329,0.599,-0.132],[-0.64,0.328,-0.076],[-0.523,0.527,-0.096],[-0.397,0.63,-0.07],[-0.575,0.459,-0.067],[-0.119,0.469,-0.035],[-0.397,0.623,-0.063],[-0.644,0.348,-0.019],[-0.498,0.55,-0.012],[-0.331,0.641,0],[-0.058,0.37,0.011],[-0.584,0.476,0.021],[-0.218,0.588,0.036],[-0.061,0.329,0.066],[-0.128,0.462,0.057],[-0.477,0.578,0.068],[-0.313,0.626,0.056],[0.153,0.492,-0.19],[0.526,0.518,-0.183],[0.493,0.585,-0.219],[0.598,0.463,-0.161],[0.233,0.584,-0.181],[0.446,0.609,-0.145],[0.105,0.444,-0.131],[0.52,0.554,-0.112],[0.259,0.627,-0.144],[0.073,0.353,-0.084],[0.165,0.543,-0.081],[0.469,0.584,-0.103],[0.636,0.364,-0.04],[0.595,0.434,-0.064],[0.488,0.584,-0.042],[0.426,0.633,-0.059],[0.091,0.443,-0.011],[0.238,0.58,-0.024],[0.28,0.624,-0.002],[0.058,0.379,0.009],[0.167,0.537,0.042],[0.415,0.605,0.015],[0.615,0.418,0.076],[0.518,0.531,0.047],[-0.65,-0.147,0.039],[-0.668,-0.105,0.034],[-0.653,-0.156,0.087],[-0.667,-0.028,0.102],[-0.628,-0.13,0.146],[-0.661,-0.064,0.109],[-0.662,-0.152,0.175],[-0.61,-0.13,0.221],[-0.632,-0.145,0.253],[-0.635,-0.152,0.282],[-0.662,0.043,0.315],[-0.647,-0.029,0.325],[0.661,-0.146,0.053],[0.69,0.102,0.038],[0.664,-0.06,0.068],[0.665,-0.141,0.142],[0.662,-0.152,0.175],[0.675,0.008,0.149],[0.609,-0.111,0.194],[0.672,0.101,0.193],[0.686,0.05,0.266],[0.654,-0.039,0.309],[0.652,-0.126,0.33],[-0.663,0.216,0.108],[-0.568,0.473,0.102],[-0.442,0.605,0.105],[-0.659,0.297,0.129],[-0.598,0.439,0.133],[-0.214,0.58,0.12],[-0.19,0.586,0.123],[-0.636,0.395,0.154],[-0.196,0.568,0.154],[-0.289,0.625,0.167],[-0.041,0.302,0.188],[-0.576,0.495,0.179],[-0.251,0.592,0.172],[-0.045,0.335,0.205],[-0.535,0.496,0.217],[-0.239,0.566,0.226],[-0.246,0.586,0.225],[-0.084,0.395,0.235],[-0.194,0.562,0.24],[-0.38,0.592,0.234],[-0.635,0.36,0.267],[-0.117,0.443,0.265],[-0.391,0.607,0.28],[-0.628,0.348,0.291],[-0.205,0.551,0.312],[0.038,0.293,0.088],[0.124,0.469,0.092],[0.286,0.629,0.09],[0.664,0.222,0.126],[0.077,0.377,0.138],[0.572,0.48,0.128],[0.293,0.616,0.14],[0.651,0.312,0.152],[0.166,0.532,0.157],[0.272,0.623,0.144],[0.03,0.213,0.187],[0.638,0.348,0.184],[0.12,0.501,0.187],[0.447,0.601,0.173],[0.12,0.462,0.224],[0.302,0.583,0.203],[0.365,0.627,0.208],[0.612,0.395,0.249],[0.482,0.576,0.256],[0.635,0.345,0.289],[0.192,0.544,0.273],[0.042,0.239,0.313],[0.5,0.519,0.3],[-0.293,-0.261,0.138],[-0.473,-0.078,0.14],[-0.022,-0.022,0.141],[-0.215,-0.261,0.273],[-0.56,-0.102,0.248],[-0.42,-0.098,0.226],[-0.226,-0.261,0.348],[-0.487,-0.114,0.357],[-0.669,0.146,0.294],[-0.042,0.195,0.3],[-0.137,0.478,0.344],[-0.237,0.568,0.324],[-0.082,-0.115,0.429],[-0.632,0.124,0.482],[-0.646,0.234,0.423],[-0.57,0.412,0.412],[-0.102,0.389,0.414],[-0.449,0.53,0.439],[-0.631,-0.05,0.488],[-0.596,-0.036,0.543],[-0.636,0.096,0.516],[-0.094,0.232,0.521],[-0.543,0.408,0.513],[-0.241,0.465,0.536],[-0.556,-0.085,0.647],[-0.581,0.029,0.609],[-0.574,0.117,0.663],[-0.559,0.263,0.615],[-0.517,0.335,0.619],[-0.444,0.449,0.607],[-0.251,0.401,0.601],[-0.242,-0.064,0.752],[-0.483,-0.035,0.768],[-0.522,0.108,0.71],[-0.469,0.255,0.726],[-0.264,0.196,0.787],[-0.221,0.289,0.699],[-0.388,-0.077,0.858],[-0.44,0.036,0.847],[-0.28,0.005,0.85],[-0.308,0.046,0.861],[-0.431,0.152,0.836],[-0.316,0.095,0.882],[-0.325,0.259,0.825],[0.167,-0.261,0.171],[0.229,-0.261,0.109],[0.402,-0.116,0.151],[0.027,0.065,0.175],[0.061,-0.219,0.216],[0.058,-0.151,0.203],[0.558,-0.1,0.247],[0.11,-0.256,0.32],[0.461,-0.117,0.356],[0.039,0.036,0.306],[0.644,0.277,0.333],[0.135,0.44,0.368],[0.195,0.534,0.36],[0.402,0.544,0.377],[0.65,0.029,0.423],[0.068,0.203,0.482],[0.112,0.317,0.46],[0.168,0.423,0.42],[0.25,0.533,0.391],[0.397,0.539,0.387],[0.614,0,0.539],[0.596,0.083,0.565],[0.628,0.223,0.489],[0.275,0.441,0.57],[0.528,0.409,0.531],[0.132,-0.075,0.631],[0.571,-0.023,0.636],[0.576,0.128,0.626],[0.554,0.176,0.659],[0.473,0.373,0.668],[0.402,0.434,0.635],[0.195,-0.066,0.7],[0.505,-0.042,0.704],[0.18,0.131,0.748],[0.557,0.141,0.699],[0.191,0.289,0.692],[0.427,0.347,0.697],[0.339,-0.054,0.837],[0.324,0.05,0.892],[0.281,0.076,0.847],[0.373,0.132,0.874],[0.329,0.209,0.868],[-0.093,-0.05,-0.528],[-0.577,0.18,-0.587],[-0.113,0.214,-0.552],[-0.16,0.364,-0.565],[-0.197,0.414,-0.56],[-0.442,0.52,-0.519],[-0.638,-0.047,-0.479],[-0.062,0.08,-0.507],[-0.644,0.228,-0.438],[-0.537,0.41,-0.51],[-0.46,0.527,-0.435],[-0.239,0.495,-0.451],[-0.288,0.539,-0.443],[-0.049,0.095,-0.385],[-0.632,0.338,-0.363],[-0.593,0.394,-0.428],[-0.095,0.372,-0.411],[-0.246,0.53,-0.417],[-0.03,-0.04,-0.275],[-0.029,0.146,-0.289],[-0.063,0.33,-0.309],[-0.524,0.506,-0.317],[-0.324,0.604,-0.265],[-0.318,0.589,-0.33],[-0.026,0.217,-0.198],[-0.419,0.586,-0.264],[-0.679,0.039,-0.118],[-0.663,0.227,-0.145],[-0.021,0.061,-0.026],[-0.667,0.246,-0.04],[-0.011,0.08,0.011],[0.089,0.028,-0.519],[0.631,0.081,-0.518],[0.608,0.122,-0.525],[0.619,0.202,-0.516],[0.199,0.399,-0.579],[0.523,0.407,-0.554],[0.43,0.526,-0.517],[0.05,0.049,-0.457],[0.086,0.193,-0.511],[0.62,0.234,-0.506],[0.59,0.311,-0.464],[0.479,0.451,-0.488],[0.29,0.51,-0.499],[0.322,0.572,-0.454],[0.046,0.041,-0.431],[0.642,0.241,-0.417],[0.096,0.392,-0.363],[0.195,0.481,-0.399],[0.49,0.505,-0.409],[0.354,0.585,-0.377],[0.034,0.053,-0.321],[0.037,0.17,-0.325],[0.084,0.362,-0.333],[0.12,0.435,-0.301],[0.516,0.523,-0.284],[0.338,0.59,-0.318],[0.405,0.599,-0.322],[0.687,0.099,-0.197],[0.661,0.257,-0.189],[0.134,0.466,-0.248],[0.506,0.562,-0.243],[0.678,-0.021,-0.137],[0.682,0.025,-0.041],[0.028,0.209,-0.034],[0.024,0.078,0.071],[-0.533,-0.261,-0.518],[-0.476,-0.261,-0.531],[-0.573,-0.124,-0.523],[-0.516,-0.261,-0.394],[-0.612,-0.151,-0.408],[-0.46,-0.308,-0.29],[-0.472,-0.296,-0.301],[-0.493,-0.219,-0.284],[-0.514,-0.402,-0.209],[-0.622,-0.335,-0.193],[-0.537,-0.261,-0.14],[-0.338,-0.261,-0.233],[-0.546,-0.167,-0.206],[-0.532,-0.152,-0.197],[-0.625,-0.427,-0.035],[-0.555,-0.261,-0.074],[-0.449,-0.261,-0.057],[-0.346,-0.194,-0.081],[-0.662,-0.396,0.023],[-0.561,-0.261,0.108],[-0.689,-0.238,0.082],[-0.355,-0.14,0.021],[-0.675,-0.379,0.218],[-0.567,-0.261,0.173],[-0.315,-0.261,0.137],[-0.315,-0.224,0.2],[-0.349,-0.154,0.167],[-0.683,-0.266,0.269],[-0.439,-0.261,0.298],[-0.312,-0.285,0.271],[-0.656,-0.172,0.25],[0.304,-0.261,-0.529],[0.499,-0.261,-0.56],[0.456,-0.261,-0.445],[0.614,-0.18,-0.39],[0.336,-0.261,-0.264],[0.502,-0.261,-0.252],[0.564,-0.297,-0.274],[0.612,-0.25,-0.314],[0.538,-0.404,-0.188],[0.356,-0.303,-0.167],[0.364,-0.293,-0.186],[0.587,-0.261,-0.232],[0.6,-0.25,-0.228],[0.571,-0.163,-0.175],[0.326,-0.325,-0.06],[0.311,-0.256,-0.019],[0.414,-0.261,-0.033],[0.591,-0.261,0.001],[0.388,-0.148,-0.109],[0.561,-0.47,0.036],[0.326,-0.261,0.116],[0.629,-0.261,0.01],[0.361,-0.14,0.106],[0.69,-0.316,0.234],[0.501,-0.261,0.194],[0.531,-0.261,0.224],[0.663,-0.174,0.158],[0.663,-0.373,0.302],[0.535,-0.261,0.34],[0.326,-0.198,0.26],[0.673,-0.209,0.29],[-0.247,-0.261,-0.567],[-0.116,-0.128,-0.522],[-0.229,-0.261,-0.493],[-0.17,-0.26,-0.5],[-0.103,-0.161,-0.443],[-0.28,-0.261,-0.355],[-0.157,-0.261,-0.383],[-0.083,-0.147,-0.399],[-0.06,-0.089,-0.421],[-0.192,-0.261,-0.314],[-0.078,-0.202,-0.284],[-0.231,-0.261,-0.209],[-0.159,-0.261,-0.238],[-0.03,-0.064,-0.198],[-0.237,-0.261,-0.106],[-0.11,-0.261,-0.111],[-0.543,-0.116,-0.122],[-0.297,-0.261,-0.019],[-0.032,-0.139,-0.032],[-0.03,-0.107,-0.027],[-0.269,-0.261,0.063],[-0.099,-0.261,0.055],[-0.407,-0.105,0.07],[-0.498,-0.082,0.048],[-0.463,-0.079,0.08],[0.173,-0.261,-0.509],[0.573,-0.11,-0.523],[0.246,-0.261,-0.488],[0.111,-0.215,-0.458],[0.615,-0.118,-0.435],[0.146,-0.261,-0.377],[0.261,-0.261,-0.403],[0.054,-0.058,-0.398],[0.25,-0.261,-0.294],[0.094,-0.208,-0.339],[0.115,-0.261,-0.19],[0.263,-0.261,-0.255],[0.102,-0.261,-0.155],[0.118,-0.261,-0.106],[0.063,-0.196,-0.168],[0.038,-0.102,-0.115],[0.227,-0.261,-0.087],[0.422,-0.108,-0.012],[0.478,-0.1,-0.046],[0.073,-0.261,0.007],[0.276,-0.261,0.078],[0.489,-0.086,0.033],[0.493,-0.079,0.019],[-0.033,-0.521,-0.899],[-0.285,-0.384,-0.87],[-0.04,-0.384,-0.915],[-0.055,-0.315,-0.882],[-0.115,-0.597,-0.784],[-0.278,-0.527,-0.835],[-0.39,-0.372,-0.814],[-0.073,-0.267,-0.827],[-0.014,-0.64,-0.732],[-0.473,-0.525,-0.695],[-0.496,-0.46,-0.747],[-0.329,-0.281,-0.751],[-0.222,-0.622,-0.691],[-0.434,-0.559,-0.691],[-0.497,-0.524,-0.688],[-0.508,-0.335,-0.659],[-0.202,-0.237,-0.643],[-0.276,-0.615,-0.618],[-0.512,-0.524,-0.6],[-0.556,-0.454,-0.601],[-0.504,-0.324,-0.597],[-0.375,-0.256,-0.604],[-0.061,-0.616,-0.478],[-0.295,-0.596,-0.541],[-0.493,-0.455,-0.486],[-0.456,-0.363,-0.478],[-0.156,-0.242,-0.522],[-0.173,-0.594,-0.433],[-0.324,-0.523,-0.404],[-0.403,-0.454,-0.414],[-0.342,-0.316,-0.429],[-0.033,-0.245,-0.469],[-0.185,-0.524,-0.362],[-0.189,-0.454,-0.338],[-0.172,-0.396,-0.336],[-0.05,-0.378,-0.334],[-0.115,-0.315,-0.363],[0.199,-0.524,-0.871],[0.096,-0.453,-0.915],[0.327,-0.473,-0.854],[0.167,-0.385,-0.902],[0.2,-0.325,-0.869],[0.239,-0.593,-0.771],[0.4,-0.516,-0.804],[0.472,-0.454,-0.78],[0.285,-0.321,-0.842],[0.197,-0.251,-0.784],[0.39,-0.576,-0.726],[0.501,-0.478,-0.732],[0.488,-0.389,-0.761],[0.404,-0.314,-0.752],[0.202,-0.244,-0.754],[0.394,-0.591,-0.679],[0.484,-0.528,-0.621],[0.475,-0.314,-0.67],[0.199,-0.237,-0.64],[0.133,-0.645,-0.546],[0.411,-0.591,-0.617],[0.517,-0.503,-0.547],[0.502,-0.331,-0.569],[0.03,-0.213,-0.595],[0.283,-0.245,-0.602],[0.264,-0.599,-0.523],[0.403,-0.559,-0.508],[0.51,-0.384,-0.516],[0.108,-0.239,-0.519],[0.09,-0.59,-0.404],[0.272,-0.523,-0.396],[0.42,-0.473,-0.434],[0.185,-0.287,-0.42],[0.028,-0.246,-0.437],[0.082,-0.532,-0.367],[0.012,-0.454,-0.321],[0.342,-0.443,-0.382],[0.054,-0.423,-0.322],[0.142,-0.375,-0.344],[0.177,-0.314,-0.38],[-0.04,-0.756,-0.48],[-0.077,-0.784,-0.46],[-0.109,-0.951,-0.426],[-0.096,-0.602,-0.398],[-0.049,-0.417,-0.408],[-0.108,-0.711,-0.387],[-0.065,-0.296,-0.374],[-0.081,-0.892,-0.327],[-0.103,-0.613,-0.307],[-0.047,-0.901,-0.303],[-0.054,-0.709,-0.268],[-0.107,-0.443,-0.286],[-0.054,-0.583,-0.243],[-0.081,-0.436,-0.235],[-0.023,-0.389,-0.192],[0.006,-0.884,-0.513],[0.003,-0.716,-0.479],[0.058,-0.725,-0.464],[0.105,-0.852,-0.428],[0.085,-0.66,-0.427],[0.074,-0.446,-0.397],[0.104,-0.982,-0.384],[0.11,-0.654,-0.365],[0.085,-0.354,-0.366],[0.1,-0.645,-0.306],[0.107,-0.365,-0.321],[0.03,-0.903,-0.297],[0.096,-0.476,-0.264],[0.042,-0.541,-0.229],[0.104,-0.293,-0.246],[0.022,-0.375,-0.189],[0.041,-0.337,-0.187],[-0.117,-0.122,-0.183],[-0.032,-0.108,-0.145],[-0.153,-0.11,-0.117],[-0.094,-0.148,-0.073],[-0.127,-0.022,-0.08],[-0.029,-0.066,-0.046],[-0.148,-0.081,-0.033],[-0.137,-0.082,-0.011],[0.09,-0.122,-0.196],[0.057,-0.078,-0.206],[0.037,-0.075,-0.178],[0.024,-0.068,-0.135],[0.036,-0.124,-0.109],[0.102,-0.149,-0.096],[0.073,-0.145,-0.068],[0.054,-0.114,-0.015],[0.101,-0.023,-0.034],[0.106,-0.088,0.016],[-0.023,-0.264,0.012],[-0.01,-0.266,0.04],[-0.061,-0.218,0.059],[-0.009,-0.265,0.077],[-0.017,-0.228,0.091],[0.035,-0.251,0.001],[0.012,-0.23,0.042],[0.016,-0.227,0.086],[0.019,-0.255,0.108],[-0.283,-0.122,-0.372],[-0.281,-0.203,-0.275],[-0.298,-0.128,-0.273],[-0.242,-0.204,-0.19],[-0.343,-0.257,-0.116],[-0.296,-0.176,-0.112],[-0.277,-0.207,-0.081],[-0.376,-0.268,-0.029],[-0.297,-0.231,-0.016],[-0.394,-0.282,0.051],[-0.421,-0.342,0.14],[-0.333,-0.291,0.123],[0.198,-0.127,-0.345],[0.221,-0.162,-0.257],[0.284,-0.23,-0.216],[0.33,-0.212,-0.191],[0.269,-0.125,-0.232],[0.342,-0.231,-0.145],[0.364,-0.269,-0.061],[0.333,-0.326,0.016],[0.351,-0.234,0.021],[0.322,-0.332,0.103],[0.379,-0.259,0.052],[0.418,-0.341,0.131],[-0.4,-0.352,0.196],[-0.416,-0.341,0.203],[-0.37,-0.378,0.231],[-0.428,-0.318,0.251],[-0.414,-0.313,0.276],[0.393,-0.317,0.189],[0.42,-0.351,0.215],[0.364,-0.377,0.25],[0.425,-0.33,0.265],[0.389,-0.359,0.284],[-0.216,-0.089,-0.023],[-0.185,-0.035,-0.045],[-0.238,-0.109,0.034],[-0.258,0.038,0.03],[-0.152,0.038,0.087],[-0.141,-0.029,0.102],[-0.141,-0.036,0.163],[-0.249,-0.112,0.205],[-0.202,0.088,0.224],[-0.216,0.067,0.277],[-0.173,-0.038,0.308],[0.201,-0.085,-0.026],[0.181,-0.012,-0.041],[0.237,-0.099,0.01],[0.227,0.068,0.013],[0.252,0.057,0.045],[0.183,-0.129,0.111],[0.256,0.069,0.114],[0.162,-0.1,0.203],[0.246,0.069,0.226],[0.157,0.013,0.257],[0.164,-0.025,0.29],[-0.048,0.15,-0.419],[-0.144,0.176,-0.303],[-0.02,0.194,-0.245],[-0.008,0.208,-0.162],[-0.109,0.211,-0.106],[-0.193,0.2,0.032],[-0.244,0.191,0.18],[-0.124,0.208,0.163],[-0.239,0.166,0.236],[-0.006,0.193,0.249],[-0.011,0.141,0.383],[0.023,0.154,-0.355],[0.228,0.177,-0.245],[0.124,0.18,-0.202],[0.018,0.217,-0.01],[0.223,0.214,-0.013],[0.115,0.217,0.092],[0.032,0.195,0.202],[0.205,0.196,0.172],[0.106,0.17,0.308],[0.251,0.129,0.408],[0.089,0.181,0.318],[-0.521,-0.125,0.382],[-0.389,-0.244,0.454],[-0.131,-0.239,0.418],[-0.249,-0.261,0.505],[-0.553,-0.257,0.521],[-0.412,-0.261,0.59],[-0.14,-0.174,0.604],[-0.46,-0.2,0.686],[0.354,-0.256,0.404],[0.62,-0.198,0.377],[0.389,-0.261,0.432],[0.125,-0.201,0.45],[0.401,-0.265,0.487],[0.312,-0.261,0.531],[0.414,-0.261,0.599],[0.429,-0.261,0.626],[-0.481,-0.39,-0.243],[-0.471,-0.403,-0.2],[-0.466,-0.442,-0.107],[-0.356,-0.364,-0.106],[-0.355,-0.407,-0.02],[-0.369,-0.42,-0.015],[-0.395,-0.443,0.036],[-0.336,-0.378,0.074],[0.448,-0.414,-0.159],[0.491,-0.452,-0.119],[0.374,-0.371,-0.121],[0.389,-0.408,-0.079],[0.328,-0.383,0.008],[0.34,-0.397,0.063]];
+
+(function () {
+  'use strict';
+  // This is a sketch only. Nothing is downloaded or installed. The "progress" is pretend, and in the real seed
+  // it would be the true progress of the install. The tree is grown by code, branch by branch, from one number.
+  const canvas = document.getElementById('c'), pen = canvas.getContext('2d');
+  const said = document.getElementById('said'), note = document.getElementById('note'), where = document.getElementById('where'), scrub = document.getElementById('scrub');
+  let W = 0, H = 0, unit = 1;
+  function fit() {
+    const r = window.devicePixelRatio || 1;
+    W = window.innerWidth; H = window.innerHeight;
+    canvas.width = Math.round(W * r); canvas.height = Math.round(H * r);
+    pen.setTransform(r, 0, 0, r, 0, 0);
+    unit = Math.min(W / 900, H / 760);
+  }
+  window.addEventListener('resize', fit);
+  fit();
+
+  // ---- a random that always gives the same tree
+  let seedNo = 20261205;
+  const rnd = () => { seedNo |= 0; seedNo = (seedNo + 0x6d2b79f5) | 0; let t = Math.imul(seedNo ^ (seedNo >>> 15), 1 | seedNo); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
+  const ease = (k) => { k = Math.max(0, Math.min(1, k)); return k * k * (3 - 2 * k); };
+  const span = (p, a, b) => Math.max(0, Math.min(1, (p - a) / (b - a)));
+
+  // ---- the tree: every branch knows when it begins to grow and when it is full grown
+  // Everything is grown in space: x across, y down the screen (so up is minus), z towards you. Seen from
+  // the front it reads as a flat drawing. Turned, it is a real tree.
+  const limbs = [], leaves = [], roots = [];
+  let longest = 0, tips = [];
+  const unitV = (v) => { const n = Math.hypot(v[0], v[1], v[2]) || 1; return [v[0] / n, v[1] / n, v[2] / n]; };
+  const cross = (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]];
+  function grow(list, at, dir, len, wide, depth, t0, deepest, down) {
+    const end = [at[0] + dir[0] * len, at[1] + dir[1] * len, at[2] + dir[2] * len];
+    const t1 = t0 + len * (down ? 1.3 : 1);
+    list.push({ a: at, b: end, wide, depth, t0, t1 });
+    if (!down) longest = Math.max(longest, t1);
+    if (depth >= deepest) { if (!down) tips.push({ at: end, t: t1 }); return; }
+    const kids = depth < 2 && !down ? 3 : rnd() < 0.2 ? 3 : 2;
+    const u = unitV(cross(dir, Math.abs(dir[1]) < 0.9 ? [0, 1, 0] : [1, 0, 0])), v = cross(dir, u), start = rnd() * Math.PI * 2;
+    for (let k = 0; k < kids; k++) {
+      const lean = (down ? 0.5 : 0.42) + rnd() * 0.32, round = start + (k / kids) * Math.PI * 2 + (rnd() - 0.5) * 0.7;
+      const d = unitV([
+        dir[0] * Math.cos(lean) + (u[0] * Math.cos(round) + v[0] * Math.sin(round)) * Math.sin(lean),
+        dir[1] * Math.cos(lean) + (u[1] * Math.cos(round) + v[1] * Math.sin(round)) * Math.sin(lean) + (down ? 0.1 : -0.16), // branches reach up to the light, roots sink
+        dir[2] * Math.cos(lean) + (u[2] * Math.cos(round) + v[2] * Math.sin(round)) * Math.sin(lean),
+      ]);
+      grow(list, end, d, len * (0.68 + rnd() * 0.14), wide * 0.66, depth + 1, t1 * (0.92 + rnd() * 0.08), deepest, down);
+    }
+    if (!down && depth >= 3) tips.push({ at: end, t: t1 });
+  }
+  // the trunk rises in three parts, then five boughs leave it, spread all the way round
+  let crown = [0, 0, 0], tt = 0;
+  [[0.04, 62, 15], [-0.05, 52, 13], [0.03, 44, 11.5]].forEach(([lean, len, wide]) => { const end = [crown[0] + Math.sin(lean) * len, crown[1] - Math.cos(lean) * len, crown[2]]; limbs.push({ a: crown, b: end, wide, depth: 0, t0: tt, t1: tt + len }); crown = end; tt += len; });
+  for (let i = 0; i < 5; i++) { const round = (i / 5) * Math.PI * 2 + 0.35 + (rnd() - 0.5) * 0.3, lean = 0.72 + rnd() * 0.2; grow(limbs, crown, unitV([Math.cos(round) * Math.sin(lean), -Math.cos(lean), Math.sin(round) * Math.sin(lean)]), 70 + rnd() * 16, 8.5, 1, tt * (0.96 + i * 0.012), 6, false); }
+  limbs.forEach((l) => { l.t0 /= longest; l.t1 /= longest; });
+  const ball = (r) => { const a = rnd() * Math.PI * 2, h = rnd() * 2 - 1, w = Math.sqrt(1 - h * h), k = r * Math.cbrt(rnd()); return [Math.cos(a) * w * k, h * k * 0.8, Math.sin(a) * w * k]; };
+  tips.forEach((p) => {
+    const n = 2 + Math.floor(rnd() * 3);
+    for (let i = 0; i < n; i++) { const o = ball(20); leaves.push({ at: [p.at[0] + o[0], p.at[1] + o[1], p.at[2] + o[2]], t: Math.min(1.14, p.t / longest + rnd() * 0.06), size: 1.6 + rnd() * 1.8, tone: rnd() }); }
+    { const o = ball(26); leaves.push({ at: [p.at[0] + o[0], p.at[1] + o[1], p.at[2] + o[2]], t: 1.0 + rnd() * 0.15, size: 1.5 + rnd() * 1.6, tone: rnd() }); } // one of the last leaves
+  });
+  let rootLongest = 0;
+  for (let i = 0; i < 5; i++) { const round = (i / 5) * Math.PI * 2 + (rnd() - 0.5) * 0.4; grow(roots, [0, 6, 0], unitV([Math.cos(round) * 0.85, 0.5, Math.sin(round) * 0.85]), 46 + rnd() * 20, 6.5, 1, 0, 4, true); }
+  roots.forEach((l) => { rootLongest = Math.max(rootLongest, l.t1); });
+  roots.forEach((l) => { l.t0 /= rootLongest; l.t1 /= rootLongest; });
+  // the limb the view glides into at the end: one on the right, part of the way up, on the side towards you
+  const doorTip = tips.filter((p) => p.at[0] > 50 && p.at[0] < 170 && p.at[1] < -200 && p.at[1] > -340 && p.at[2] > -20).sort((a, b) => a.t - b.t)[0] || tips[0];
+  const door = { x: doorTip.at[0], y: doorTip.at[1] };
+
+  const BRAIN = window.JARVIS_BRAIN_POINTS || [];
+  const STAGES = [
+    [0.05, 'Checking this computer', 1], [0.12, 'The seed is waking', 2], [0.25, 'Preparing a place for Jarvis Brain', 3],
+    [0.45, 'Bringing the tools for images', 4], [0.65, 'Bringing the tools for learning', 4], [0.85, 'Bringing Jarvis Brain itself', 5],
+    [0.9, 'Putting the last leaves in place', 5], [0.93, 'Everything is here', 6], [0.975, 'Your tree is grown', 7], [0.9999, 'Opening Jarvis Brain', 8], [2, 'Jarvis Brain is open', 8],
+  ];
+
+  let thin = 1;
+  let turnC = 1, turnS = 0; // the turn of the tree about its trunk, set for each picture
+  const flatX = (p) => p[0] * turnC + p[2] * turnS, nearZ = (p) => -p[0] * turnS + p[2] * turnC;
+  function path(list, g, depth, colour, scale, alpha) {
+    pen.beginPath();
+    let any = false;
+    for (const l of list) {
+      if (l.depth !== depth || g <= l.t0) continue;
+      const k = Math.min(1, (g - l.t0) / Math.max(0.0001, l.t1 - l.t0));
+      const x0 = flatX(l.a), x1 = flatX(l.b);
+      pen.moveTo(x0, l.a[1]);
+      pen.lineTo(x0 + (x1 - x0) * k, l.a[1] + (l.b[1] - l.a[1]) * k);
+      any = true;
+    }
+    if (!any) return;
+    const wide = list.find((l) => l.depth === depth).wide;
+    pen.globalAlpha = alpha;
+    pen.strokeStyle = colour;
+    pen.lineWidth = Math.max(0.7 * thin, wide * scale * thin);
+    pen.lineCap = 'round';
+    pen.stroke();
+  }
+  const glow = (x, y, rx, ry, colour, alpha) => {
+    if (alpha <= 0.003) return;
+    const g = pen.createRadialGradient(0, 0, 0, 0, 0, 1);
+    g.addColorStop(0, colour); g.addColorStop(1, 'rgba(0,0,0,0)');
+    pen.save(); pen.translate(x, y); pen.scale(rx, ry); pen.globalAlpha = alpha; pen.fillStyle = g; pen.beginPath(); pen.arc(0, 0, 1, 0, Math.PI * 2); pen.fill(); pen.restore();
+  };
+
+  function draw(P, now) {
+    pen.setTransform(window.devicePixelRatio || 1, 0, 0, window.devicePixelRatio || 1, 0, 0);
+    pen.globalAlpha = 1;
+    pen.globalCompositeOperation = 'source-over';
+    pen.fillStyle = '#050a12';
+    pen.fillRect(0, 0, W, H);
+    // a faint grid, as in Jarvis
+    pen.strokeStyle = 'rgba(94,200,255,0.045)'; pen.lineWidth = 1; pen.beginPath();
+    for (let x = (W / 2) % 44; x < W; x += 44) { pen.moveTo(x, 0); pen.lineTo(x, H); }
+    for (let y = 0; y < H; y += 44) { pen.moveTo(0, y); pen.lineTo(W, y); }
+    pen.stroke();
+
+    const g = P < 0.12 ? 0 : P < 0.25 ? span(P, 0.12, 0.25) * 0.1 : P < 0.85 ? 0.1 + span(P, 0.25, 0.85) * 0.9 : 1 + span(P, 0.85, 0.9) * 0.15;
+    const r = ease(span(P, 0.06, 0.55));
+    const light = ease(span(P, 0.9, 0.93));
+    const fly = ease(span(P, 0.975, 1));
+    // While it grows the tree sways a very little, so you sense its depth. Full grown, it turns once all the
+    // way round, slowly, to be looked at from every side. Then the view glides into one limb.
+    const turned = span(P, 0.93, 0.975), sway = 0.16 * Math.sin(now * 0.0005) * (1 - ease(span(P, 0.9, 0.935)));
+    const yaw = sway + Math.PI * 2 * (turned < 0.5 ? 2 * turned * turned : 1 - Math.pow(-2 * turned + 2, 2) / 2);
+    turnC = Math.cos(yaw); turnS = Math.sin(yaw);
+    const groundY = H * 0.7;
+    const zoom = 1 + fly * 2.4; // a gentle move towards the limb, not a dive into it
+    // the view glides towards one limb at the very end
+    const cx = W / 2 - door.x * unit * fly * zoom, cy = groundY - (door.y * unit) * fly * zoom - (groundY - H * 0.45) * fly;
+    pen.save();
+    pen.translate(cx, cy);
+    pen.scale(unit * zoom, unit * zoom);
+    const fade = 1 - ease(span(fly, 0.05, 0.75)); // the tree melts away early, while it is still whole in view
+    thin = 1 / Math.pow(zoom, 0.85); // and its branches keep their fineness as the view comes closer
+
+    // the earth: soft rings round the place where the seed lies, and the deep water far below
+    pen.lineWidth = 1 / zoom;
+    for (let i = 0; i < 5; i++) { pen.globalAlpha = (0.34 - i * 0.055) * fade; pen.strokeStyle = '#4db4ec'; pen.beginPath(); pen.ellipse(0, 4 + i * 5, 120 + i * 62, 14 + i * 9, 0, 0, Math.PI * 2); pen.stroke(); }
+    for (let i = 0; i < 4; i++) { pen.globalAlpha = (0.2 + 0.25 * r) * (1 - i * 0.2) * fade; pen.strokeStyle = '#3f9bd0'; pen.beginPath(); for (let x = -210 + i * 26; x <= 210 - i * 26; x += 6) { const y = 150 + i * 13 + 3.2 * Math.sin(x * 0.045 + now * 0.0012 + i); x === -210 + i * 26 ? pen.moveTo(x, y) : pen.lineTo(x, y); } pen.stroke(); }
+
+    // the roots go down first
+    for (let d = 1; d <= 4; d++) path(roots, r, d, d < 3 ? '#4aa8de' : '#3b86b8', 1, 0.75 * fade);
+
+    // the seed: lying in the earth, glowing, then cracking open
+    const seedShown = 1 - ease(span(P, 0.2, 0.34));
+    if (seedShown > 0.01) {
+      const wake = ease(span(P, 0.03, 0.1)), pulse = 0.5 + 0.5 * Math.sin(now * 0.004);
+      pen.globalCompositeOperation = 'lighter';
+      glow(0, 8, 46 + 20 * wake + 6 * pulse, 30 + 12 * wake + 4 * pulse, 'rgba(240,189,85,1)', (0.2 + 0.4 * wake) * seedShown * fade);
+      pen.globalCompositeOperation = 'source-over';
+      pen.save(); pen.translate(0, 8); pen.rotate(-0.35);
+      pen.globalAlpha = seedShown * fade; pen.fillStyle = '#b8862e'; pen.strokeStyle = '#f0bd55'; pen.lineWidth = 1.4;
+      pen.beginPath(); pen.ellipse(0, 0, 15, 9.5, 0, 0, Math.PI * 2); pen.fill(); pen.stroke();
+      const crack = ease(span(P, 0.06, 0.12));
+      if (crack > 0) { pen.strokeStyle = '#fff3cf'; pen.lineWidth = 1.2; pen.globalAlpha = crack * seedShown * fade; pen.beginPath(); pen.moveTo(-9 * crack, -2); pen.lineTo(-3 * crack, 1.5); pen.lineTo(2 * crack, -2.5); pen.lineTo(8 * crack, 1); pen.stroke(); }
+      pen.restore();
+    }
+
+    // the tree itself, from the trunk out to the finest twigs
+    const shades = ['#bfe6ff', '#a9dcfb', '#8fd0f7', '#78c3f0', '#63b7ea', '#56abdf', '#4a9fd4'];
+    pen.shadowColor = 'rgba(94,200,255,0.55)'; pen.shadowBlur = 5;
+    for (let d = 6; d >= 0; d--) path(limbs, Math.min(1, g), d, shades[d], 1, fade);
+    pen.shadowBlur = 0;
+
+    // the first two seed leaves on the young stem, which fall away as the tree grows up
+    const baby = ease(span(P, 0.15, 0.22)) * (1 - ease(span(P, 0.34, 0.5)));
+    if (baby > 0.01) {
+      const tipT = Math.min(1, g), stem = limbs[0], k = Math.min(1, tipT / stem.t1);
+      const sx = flatX(stem.a) + (flatX(stem.b) - flatX(stem.a)) * k, sy = stem.a[1] + (stem.b[1] - stem.a[1]) * k;
+      [-1, 1].forEach((side) => { pen.save(); pen.translate(sx, sy); pen.rotate(side * (0.9 + 0.08 * Math.sin(now * 0.002))); pen.globalAlpha = baby * fade; pen.fillStyle = '#9be1ff'; pen.beginPath(); pen.ellipse(0, -9 * baby, 4.2 * baby, 10 * baby, 0, 0, Math.PI * 2); pen.fill(); pen.restore(); });
+    }
+
+    // the leaves, a few at a time, each one arriving with a small flash
+    for (const leaf of leaves) {
+      if (g <= leaf.t) continue;
+      const age = Math.min(1, (g - leaf.t) / 0.03), fresh = 1 - age;
+      const lx = flatX(leaf.at), front = Math.max(0, Math.min(1, 0.5 + nearZ(leaf.at) / 380)); // leaves on the far side are dimmer and smaller
+      pen.globalAlpha = (0.3 + 0.65 * front) * (0.6 + 0.4 * leaf.tone) * age * fade;
+      pen.fillStyle = fresh > 0.3 ? '#ffffff' : leaf.tone > 0.5 ? '#dff4ff' : '#9fdcff';
+      const s = leaf.size * (0.75 + 0.45 * front) * (1 + fresh * 0.9) + 0.4 * Math.sin(now * 0.002 + leaf.at[0]);
+      pen.beginPath(); pen.arc(lx + 0.6 * Math.sin(now * 0.0012 + leaf.at[1] * 0.1), leaf.at[1], s, 0, Math.PI * 2); pen.fill();
+    }
+
+    // the light comes down from above onto the full tree, and spreads on the earth
+    if (light > 0.01) {
+      pen.globalCompositeOperation = 'lighter';
+      const top = -520, beam = pen.createLinearGradient(0, top, 0, 6);
+      beam.addColorStop(0, 'rgba(255,217,138,0.55)'); beam.addColorStop(1, 'rgba(255,217,138,0.07)');
+      pen.globalAlpha = light * fade; pen.fillStyle = beam; pen.beginPath(); pen.moveTo(-14, top); pen.lineTo(14, top); pen.lineTo(170, 6); pen.lineTo(-170, 6); pen.closePath(); pen.fill();
+      glow(0, top, 90, 90, 'rgba(255,236,190,1)', 0.9 * light * fade);
+      glow(0, top, 30, 30, 'rgba(255,255,255,1)', light * fade);
+      const fall = (now * 0.00022) % 1;
+      glow(0, top + (-158 - top) * fall, 30 + 110 * fall, 46 + 120 * fall, 'rgba(255,226,166,1)', 0.5 * Math.sin(Math.PI * fall) * light * fade);
+      glow(0, 6, 260, 34, 'rgba(255,217,138,1)', 0.45 * light * fade);
+      pen.globalCompositeOperation = 'source-over';
+    }
+    // the limb that leads to Jarvis Brain lights up before the view glides into it
+    const call = ease(span(P, 0.965, 0.985));
+    if (call > 0.01) { pen.globalCompositeOperation = 'lighter'; glow(door.x, door.y, 26, 26, 'rgba(255,255,255,1)', 0.85 * call * (1 - fly)); pen.globalCompositeOperation = 'source-over'; }
+    pen.restore();
+
+    // the brain: the same cloud of points as in Jarvis Brain, turning slowly
+    const shown = ease(span(fly, 0.35, 1)); // the brain comes up softly out of the fading tree
+    if (shown > 0.01 && BRAIN.length) {
+      const size = Math.min(W, H) * 0.3 * (0.8 + 0.2 * shown), mx = W / 2, my = H * 0.45, yaw = now * 0.0006;
+      const c = Math.cos(yaw), s2 = Math.sin(yaw), cp = Math.cos(0.18), sp = Math.sin(0.18);
+      pen.fillStyle = '#9be1ff';
+      for (const p of BRAIN) {
+        const x = p[0] * c + p[2] * s2; let z = -p[0] * s2 + p[2] * c; const y = p[1] * cp - z * sp; z = p[1] * sp + z * cp;
+        const k = (size * 3.2) / Math.max(3.2 - z, 0.3);
+        pen.globalAlpha = (0.25 + 0.7 * Math.max(0, Math.min(1, (z + 1.2) / 2.4))) * shown;
+        pen.fillRect(mx + x * k - 1.3, my - y * k - 1.3, 2.6, 2.6);
+      }
+      pen.globalAlpha = shown; pen.fillStyle = '#9fd8ff'; pen.textAlign = 'center';
+      pen.font = '600 ' + Math.round(22 * Math.max(0.8, unit)) + 'px "SF Mono", Menlo, monospace';
+      pen.fillText('J A R V I S   B R A I N', mx, my + size * 1.2);
+    }
+    pen.globalAlpha = 1;
+  }
+
+  // ---- the pretend progress: not even, as a real download is not. It rests now and then.
+  let P = 0, playing = true, last = performance.now(), held = false;
+  const speedAt = (p) => (p < 0.12 ? 0.03 : p < 0.25 ? 0.035 : p < 0.85 ? 0.026 + 0.012 * Math.sin(p * 40) : p < 0.93 ? 0.02 : p < 0.975 ? 0.0045 : 0.0055); // the full tree turns for about ten seconds
+  // ---- As a real seed (inside the seed app) the tree is not pretend: it grows with the true progress of the
+  // install. Up to "the last leaves" it follows what the installer reports. Once everything is in place, the
+  // light, the turn and the glide play by themselves, and then Jarvis Brain is opened.
+  const real = window.seedApi || null;
+  let target = 0, arrived = false, stoppedWith = '', realWords = 'Checking this computer', told = false;
+  if (real) {
+    document.getElementById('bar').style.display = 'none';
+    document.getElementById('title').textContent = 'A seed for ' + real.name;
+    const retry = document.getElementById('retry');
+    const begin = () => { stoppedWith = ''; retry.style.display = 'none'; real.start(); };
+    real.onStep((s) => { target = Math.max(target, 0.02 + 0.88 * s.part); if (s.words) realWords = s.words; if (s.stage === 'done') arrived = true; });
+    real.onStopped((why) => { stoppedWith = why || 'Something stopped the planting.'; retry.style.display = 'block'; });
+    retry.addEventListener('click', begin);
+    begin();
+  }
+  // ---- As the opening of an app that needs no installing (it travels whole, in one file): the seed grows
+  // into its tree, the tree turns once, and then it makes way for the app. Quicker than a real install, and a
+  // click anywhere skips it.
+  // On the web the picture is told who the seed is for, and what it grows, in the part of the address after
+  // the # sign. That part stays in the browser. It is never sent to the site.
+  if (!window.seedPlay) {
+    try {
+      const told = new URLSearchParams(location.hash.slice(1));
+      if (told.get('grows')) window.seedPlay = { name: (told.get('for') || 'you').slice(0, 40), grows: told.get('grows').slice(0, 40), speed: 3.4 };
+    } catch {}
+  }
+  const play = window.seedPlay || null;
+  let grown = false;
+  const done = () => { if (!grown) { grown = true; try { window.parent.postMessage('seed-grown', '*'); } catch {} } };
+  if (play) {
+    document.getElementById('bar').style.display = 'none';
+    document.getElementById('title').textContent = 'A seed for ' + play.name;
+    document.addEventListener('pointerdown', done);
+    document.addEventListener('keydown', done);
+  }
+  function tell() {
+    const stage = STAGES.find((s) => P < s[0]) || STAGES[STAGES.length - 1];
+    if (play) {
+      const words = P < 0.12 ? 'The seed is waking' : P < 0.25 ? 'A sprout' : P < 0.9 ? 'It is growing' : 'Here is ' + play.grows;
+      if (said.textContent !== words) said.textContent = words;
+      note.textContent = P > 0.3 && !grown ? 'Click anywhere to go straight to ' + play.grows : '';
+      return;
+    }
+    if (real) {
+      const words = stoppedWith || (arrived && P >= 0.895 ? stage[1] : realWords);
+      if (said.textContent !== words) said.textContent = words;
+      note.textContent = stoppedWith ? 'Nothing is lost. What was already fetched is kept, so trying again goes on from there.' : !arrived && P > 0.12 ? 'This takes a while. You can leave this window open and come back.' : '';
+      return;
+    }
+    if (said.textContent !== stage[1]) said.textContent = stage[1];
+    where.textContent = 'Stage ' + stage[2] + ' of 8';
+    note.textContent = P > 0.25 && P < 0.9 ? 'This takes a while. You can leave this window, and a soft sound will tell you when the tree is full.' : P >= 1 ? 'This is a sketch. Nothing was installed.' : '';
+    if (!held) scrub.value = Math.round(P * 1000);
+  }
+  function frame(now) {
+    requestAnimationFrame(frame);
+    const dt = Math.min(0.1, (now - last) / 1000);
+    last = now;
+    if (play) {
+      // it stops with the full tree turned once round, and tells the app behind it to come forward
+      if (P < 0.972) P = Math.min(0.972, P + speedAt(P) * dt * (play.speed || 3.4));
+      else done();
+    } else if (real) {
+      // the tree never grows faster than a tree may, even when the install is quick: it catches up smoothly
+      const goal = arrived ? 1 : Math.min(0.895, target);
+      if (P < 0.895) P = Math.min(goal, P + Math.max(0.012, (goal - P) * 0.9) * dt, 0.895 + (arrived ? 0.001 : 0));
+      else if (arrived) P = Math.min(1, P + speedAt(P) * dt);
+      if (P >= 1 && !told) { told = true; setTimeout(() => real.opened(), 1600); }
+    } else if (playing && !held && P < 1) P = Math.min(1, P + speedAt(P) * dt);
+    draw(P, now);
+    tell();
+  }
+  document.getElementById('again').addEventListener('click', () => { P = 0; playing = true; document.getElementById('pause').textContent = 'Pause'; });
+  document.getElementById('pause').addEventListener('click', (e) => { playing = !playing; e.target.textContent = playing ? 'Pause' : 'Play'; });
+  scrub.addEventListener('input', () => { held = true; P = scrub.value / 1000; });
+  scrub.addEventListener('change', () => { held = false; });
+  // shown inside Jarvis: Esc goes back to Eridel
+  document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && window.parent !== window) window.parent.postMessage('seed-close', '*'); });
+  window.__seed = { set: (p) => { P = p; playing = false; }, info: () => ({ limbs: limbs.length, leaves: leaves.length, roots: roots.length, door, crown }) };
+  requestAnimationFrame(frame);
+})();
+</script>
+</body>
+</html>
